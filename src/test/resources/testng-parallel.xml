@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="SauceDemo UI Suite (parallel)" verbose="1" parallel="methods" thread-count="3" data-provider-thread-count="3">
+
+    <!--
+        Parallel execution is safe because each test method receives its own WebDriver bound to
+        the executing thread (see DriverManager) and page objects never share state.
+        Run with: mvn test -Dsuite.file=src/test/resources/testng-parallel.xml
+    -->
+    <test name="Login and session management">
+        <classes>
+            <class name="com.qa.saucedemo.tests.LoginTest"/>
+            <class name="com.qa.saucedemo.tests.LogoutTest"/>
+            <class name="com.qa.saucedemo.tests.AccessControlTest"/>
+        </classes>
+    </test>
+
+</suite>

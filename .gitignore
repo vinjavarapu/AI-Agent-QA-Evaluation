@@ -1,0 +1,40 @@
+# Build output
+target/
+*.class
+*.jar
+*.war
+
+# Generated test artefacts (must never be committed)
+allure-results/
+allure-report/
+target/screenshots/
+target/logs/
+surefire-reports/
+*.log
+
+# IDE / editor
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local overrides that may contain credentials or machine-specific values
+config-local.properties
+.env
+.env.*
+!.env.example
+
+# Selenium Manager cache
+.selenium/
+
+# Allure CLI installed by allure-maven during report generation
+.allure/

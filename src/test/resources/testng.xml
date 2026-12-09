@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="SauceDemo UI Suite" verbose="1">
+
+    <!--
+        Default, serial execution.
+        Parallel execution is available through testng-parallel.xml and has been verified
+        separately; see README "Parallel execution".
+    -->
+    <test name="Login and session management">
+        <classes>
+            <class name="com.qa.saucedemo.tests.LoginTest"/>
+            <class name="com.qa.saucedemo.tests.LogoutTest"/>
+            <class name="com.qa.saucedemo.tests.AccessControlTest"/>
+        </classes>
+    </test>
+
+</suite>

@@ -1,0 +1,14 @@
+# Data-driven login matrix.
+#
+# The username and password columns hold references, never credentials:
+#   STANDARD_USER / LOCKED_USER / EMPTY  -> resolved from configuration
+#   VALID / INVALID / EMPTY              -> resolved from configuration or a fixed dummy value
+# A literal value such as "invalid_user" is used verbatim.
+#
+# Fields must not contain commas.
+scenario,username,password,expectedError
+invalid_username,invalid_user,VALID,Epic sadface: Username and password do not match any user in this service
+invalid_password,STANDARD_USER,INVALID,Epic sadface: Username and password do not match any user in this service
+empty_username,EMPTY,VALID,Epic sadface: Username is required
+empty_password,STANDARD_USER,EMPTY,Epic sadface: Password is required
+both_fields_empty,EMPTY,EMPTY,Epic sadface: Username is required

@@ -53,11 +53,16 @@ public class LoginPage extends BasePage {
     /**
      * Types a password into the password field.
      *
+     * <p>Deliberately not annotated with {@link Step}: Allure's AspectJ aspect records every
+     * {@code @Step} argument as a report parameter, which would publish the credential in clear
+     * text inside {@code allure-results}. The step is emitted programmatically so the report keeps
+     * its structure without the value.</p>
+     *
      * @param password value to enter; an empty string simulates a blank field
      * @return this page object
      */
-    @Step("Enter password")
     public LoginPage enterPassword(String password) {
+        Allure.step("Enter password");
         type(PASSWORD_INPUT, password);
         return this;
     }
@@ -80,10 +85,11 @@ public class LoginPage extends BasePage {
      * @param password valid password
      * @return the inventory page, once it has loaded
      */
-    @Step("Log in as '{username}'")
     public InventoryPage login(String username, String password) {
-        enterUsername(username).enterPassword(password).submit();
-        return new InventoryPage(driver).waitUntilLoaded();
+        return Allure.step("Log in as '" + username + "'", () -> {
+            enterUsername(username).enterPassword(password).submit();
+            return new InventoryPage(driver).waitUntilLoaded();
+        });
     }
 
     /**
@@ -94,11 +100,12 @@ public class LoginPage extends BasePage {
      * @param password password to submit
      * @return this page object, with the error message displayed
      */
-    @Step("Attempt login as '{username}' (expected to fail)")
     public LoginPage loginExpectingFailure(String username, String password) {
-        enterUsername(username).enterPassword(password).submit();
-        waitForVisible(ERROR_MESSAGE);
-        return this;
+        return Allure.step("Attempt login as '" + username + "' (expected to fail)", () -> {
+            enterUsername(username).enterPassword(password).submit();
+            waitForVisible(ERROR_MESSAGE);
+            return this;
+        });
     }
 
     /**

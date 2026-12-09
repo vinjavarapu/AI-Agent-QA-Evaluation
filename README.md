@@ -29,7 +29,9 @@ locked accounts, password masking, logout and protection of authenticated pages.
 - **No retries.** A failing test is reported as a failure. Retries hide defects and are therefore
   deliberately absent.
 - **No credentials in source control.** The password is supplied at runtime; the data file
-  references credentials by token, never by value.
+  references credentials by token, never by value. Page-object methods that accept the password are
+  deliberately **not** annotated with `@Step`, because Allure records `@Step` arguments as report
+  parameters and would otherwise publish the credential in `allure-results`.
 - **Thread-safe by construction.** Drivers live in a `ThreadLocal`, so the same suite runs serially
   or in parallel without modification.
 - **Diagnosable failures.** Every failure produces a screenshot, the page source and the current
@@ -315,9 +317,14 @@ On failure the `TestListener` attaches, before the browser is closed:
 - the current URL,
 - the assertion message and stack trace.
 
-This was verified with a temporary, deliberately failing test: the report contained the screenshot
-(1920×937 PNG) plus three attachments, and the build failed as expected. The temporary test was
-deleted and is not part of the repository.
+Evidence is captured from `IInvokedMethodListener.afterInvocation`, not from `onTestFailure`.
+Allure closes the test case inside its own success/failure callback, and TestNG delivers that
+callback before `onTestFailure` reaches this listener, so attaching there produces the warning
+`Could not add attachment: no test is running` and leaves an orphaned file that the report never
+references. `afterInvocation` runs while the test case is still open.
+
+Verified with a failing run: each failed test carries the three attachments and the run logs no
+`no test is running` warning.
 
 ---
 
@@ -336,9 +343,14 @@ Environment used for verification:
 | 2 | Chromium 156 | Headless, parallel (3 threads) | **10 passed, 0 failed, 0 skipped** | 10.2 s |
 | 3 | Firefox 162 | Headless, serial | **10 passed, 0 failed, 0 skipped** | 29.6 s |
 | 4 | Edge 158 | Headless, serial | **10 passed, 0 failed, 0 skipped** | 13.0 s |
-| 5 | Chromium 156 | Deliberate failure (verification only) | 1 failed, screenshot + 3 attachments captured | 2.2 s |
+| 5 | Chromium 156 | No `TEST_PASSWORD` (failure-path check) | 6 failed, **3 attachments linked per failure**, 0 `no test is running` warnings | 13.0 s |
 
 The Allure report generated from run 1 reports `10 passed / 0 failed / 0 broken / 0 skipped`.
+
+Run 5 is deliberate: without the password, the six tests that need a real credential fail, which
+exercises the failure-evidence path. Verification parses each `*-result.json` and asserts 3 linked
+attachments — counting files in `allure-results` is not sufficient, because an attachment that
+Allure rejects is still written to disk as an orphan.
 
 ---
 

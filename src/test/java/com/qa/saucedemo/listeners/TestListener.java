@@ -3,6 +3,8 @@ package com.qa.saucedemo.listeners;
 import org.openqa.selenium.WebDriver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.testng.IInvokedMethod;
+import org.testng.IInvokedMethodListener;
 import org.testng.ITestContext;
 import org.testng.ITestListener;
 import org.testng.ITestResult;
@@ -20,7 +22,7 @@ import io.qameta.allure.Allure;
  * browser is still alive, so a red build is always diagnosable. Test parameters are deliberately
  * not logged, because data-driven scenarios reference credentials.</p>
  */
-public class TestListener implements ITestListener {
+public class TestListener implements ITestListener, IInvokedMethodListener {
 
     private static final Logger LOG = LoggerFactory.getLogger(TestListener.class);
 
@@ -53,7 +55,26 @@ public class TestListener implements ITestListener {
     @Override
     public void onTestFailure(ITestResult result) {
         LOG.error("FAIL {} ({} ms)", methodName(result), durationMillis(result), result.getThrowable());
-        DriverManager.getDriverIfPresent().ifPresent(driver -> attachFailureEvidence(driver, result));
+    }
+
+    /**
+     * Captures failure evidence while the Allure test case is still open.
+     *
+     * <p>TestNG delivers {@code afterInvocation} for the test method before the success/failure
+     * callbacks, and Allure closes the test case inside those callbacks. Attaching from
+     * {@code onTestFailure} is therefore too late: Allure has no current test case by then and drops
+     * the attachment with "no test is running".</p>
+     *
+     * @param method     the invoked method
+     * @param testResult the result of that invocation
+     */
+    @Override
+    public void afterInvocation(IInvokedMethod method, ITestResult testResult) {
+        if (!method.isTestMethod() || testResult.isSuccess()) {
+            return;
+        }
+        DriverManager.getDriverIfPresent()
+                .ifPresent(driver -> attachFailureEvidence(driver, testResult));
     }
 
     @Override

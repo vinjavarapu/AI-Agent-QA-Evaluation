@@ -106,6 +106,9 @@ locked accounts, password masking, logout and protection of authenticated pages.
 ├── pom.xml
 ├── README.md
 ├── .gitignore
+├── scripts
+│   ├── upload-test-results.sh        # optional Datadog upload (no-op without a key)
+│   └── upload-test-results.ps1       # PowerShell equivalent
 └── src
     ├── main
     │   ├── java/com/qa/saucedemo
@@ -326,6 +329,38 @@ references. `afterInvocation` runs while the test case is still open.
 Verified with a failing run: each failed test carries the three attachments and the run logs no
 `no test is running` warning.
 
+### Publishing results to Datadog (optional)
+
+`scripts/upload-test-results.sh` uploads the Surefire JUnit XML to Datadog Test Optimization
+(CI Visibility). It is optional and safe to call unconditionally: without an API key, without
+reports, or without Node.js it prints the reason it skipped and exits 0, so a build never fails
+because Datadog is unavailable.
+
+```bash
+export DATADOG_API_KEY=<api-key>     # a real secret: never commit it
+export DD_SITE=datadoghq.com         # or datadoghq.eu, us3/us5.datadoghq.com
+export DD_ENV=ci                     # or local
+
+scripts/upload-test-results.sh
+```
+
+On Windows: `powershell -File scripts\upload-test-results.ps1`
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DATADOG_API_KEY` (or `DD_API_KEY`) | — | Required to upload; the script skips without it |
+| `DD_SITE` | `datadoghq.com` | Datadog site |
+| `DD_ENV` | `local` | Environment the run is reported under |
+| `DD_SERVICE` | `saucedemo-tests` | Service name shown in Datadog |
+| `DD_TAGS` | — | Extra tags, e.g. `browser:chrome,team:qa` |
+| `REPORTS_DIR` | `target/surefire-reports` | Where the XML lives |
+| `DRY_RUN=1` | off | Validate the upload without sending anything |
+| `STRICT=1` | off | Exit non-zero when the upload fails |
+
+Only `TEST-*.xml` is uploaded. Surefire also writes `testng-results.xml`, which is TestNG's own
+format rather than JUnit and is rejected by the uploader. Requires Node.js for the `datadog-ci`
+CLI, resolved from `PATH` and otherwise through `npx`.
+
 ---
 
 ## 10. Verified execution results
@@ -372,8 +407,12 @@ Allure rejects is still written to disk as an orphan.
 
 ## 12. Security notes
 
-- No credentials, tokens or keys are committed. `test.password` is blank in
-  `config.properties`; the password arrives through `TEST_PASSWORD` or `-Dtest.password`.
+- `test.password` carries the SauceDemo demo password as a project-level default so the suite runs
+  without setup. That password is published on the application's own login page; it is not a secret
+  for any other system. Override it with `TEST_PASSWORD` or `-Dtest.password` for other
+  environments. No other credentials are committed.
+- The optional Datadog uploader reads `DATADOG_API_KEY` from the environment and is a no-op without
+  it. That key **is** a real secret and must never be added to `config.properties` or committed.
 - Test data files reference credentials by token (`VALID`, `EMPTY`, `STANDARD_USER`), so real values
   never appear in CSV files, TestNG parameters or logs.
 - The TestNG listener deliberately does **not** log test parameters, because data-driven rows carry
@@ -439,4 +478,5 @@ mvn test -Dbrowser=edge                                          # Edge
 mvn test -Dsuite.file=src/test/resources/testng-parallel.xml     # parallel
 mvn allure:report                                                # build HTML report
 mvn allure:serve                                                 # build and serve report
+scripts/upload-test-results.sh                                   # optional Datadog upload
 ```

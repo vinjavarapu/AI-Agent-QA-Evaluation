@@ -112,6 +112,23 @@ public final class WaitUtils {
         });
     }
 
+    /**
+     * Waits until at least one matching element is present and returns all matches.
+     *
+     * <p>Reading a collection without this guard can return an empty or partial result while the
+     * page is still rendering, which surfaces as a flaky count rather than a timeout.</p>
+     *
+     * @param locator element locator
+     * @return the located elements, never empty
+     * @throws org.openqa.selenium.TimeoutException if no element appears in time
+     */
+    public List<WebElement> allPresent(By locator) {
+        return until(d -> {
+            List<WebElement> found = d.findElements(locator);
+            return found.isEmpty() ? null : found;
+        });
+    }
+
     private <T> T until(Function<WebDriver, T> condition) {
         return new FluentWait<>(driver)
                 .withTimeout(timeout)

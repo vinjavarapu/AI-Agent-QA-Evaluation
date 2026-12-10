@@ -480,3 +480,35 @@ mvn allure:report                                                # build HTML re
 mvn allure:serve                                                 # build and serve report
 scripts/upload-test-results.sh                                   # optional Datadog upload
 ```
+
+---
+
+## 16. Continuous integration
+
+[![CI](https://github.com/vinjavarapu/AI-Agent-QA-Evaluation/actions/workflows/ci.yml/badge.svg)](https://github.com/vinjavarapu/AI-Agent-QA-Evaluation/actions/workflows/ci.yml)
+
+`.github/workflows/ci.yml` runs the suite on every push to `main`, every pull request, and on
+demand. It uses `ubuntu-latest`, Temurin JDK 25 and the runner's preinstalled Chrome, with the Maven
+repository cached between runs. A typical run takes about 40 seconds once the cache is warm.
+
+| Step | Purpose |
+| --- | --- |
+| `mvn -B -ntp clean test` | Runs all 10 tests, headless Chrome |
+| `mvn allure:report` | Builds the HTML report |
+| Upload `allure-report` | Interactive report, 14-day retention |
+| Upload `surefire-reports` | JUnit XML and text summaries |
+| Upload `diagnostics` | Screenshots and logs from failing tests |
+| Upload to Datadog | Test Optimization upload, skipped when unconfigured |
+
+Reporting and upload steps use `if: always()`, so artefacts and test results are still published
+when the suite fails — a failing run is the data worth looking at.
+
+### Enabling Datadog in CI
+
+Set the repository secret **`DATADOG_API_KEY`** (Settings → Secrets and variables → Actions). Optionally
+set the repository variable **`DD_SITE`** if your organisation is not on `datadoghq.com`. Runs are
+reported with `DD_ENV=ci`.
+
+Without the secret the upload step prints `skipped: no API key` and the job still succeeds, so forks
+and pull requests from contributors are never blocked by a missing credential.
+

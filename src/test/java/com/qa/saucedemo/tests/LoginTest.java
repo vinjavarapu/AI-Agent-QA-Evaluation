@@ -3,6 +3,8 @@ package com.qa.saucedemo.tests;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 
+import java.util.regex.Pattern;
+
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
@@ -11,7 +13,6 @@ import com.qa.saucedemo.pages.LoginPage;
 import com.qa.saucedemo.utils.ScreenshotUtils;
 import com.qa.saucedemo.utils.TestDataLoader;
 
-import io.qameta.allure.Allure;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import io.qameta.allure.Severity;
@@ -40,6 +41,9 @@ public class LoginTest extends BaseTest {
     private static final String LOCKED_OUT_MESSAGE = "Epic sadface: Sorry, this user has been locked out.";
     private static final String INVENTORY_TITLE = "Products";
     private static final int EXPECTED_PRODUCT_COUNT = 6;
+
+    /** Reference-shaped tokens are upper case; anything else is a literal user name. */
+    private static final Pattern REFERENCE_PATTERN = Pattern.compile("^[A-Z][A-Z0-9_]*$");
 
     /**
      * TC-01: a valid user is authenticated and lands on the inventory page.
@@ -74,8 +78,6 @@ public class LoginTest extends BaseTest {
     @Severity(SeverityLevel.CRITICAL)
     public void loginIsRejectedForInvalidCredentials(String scenario, String usernameRef,
                                                      String passwordRef, String expectedError) {
-        Allure.parameter("scenario", scenario);
-
         LoginPage loginPage = new LoginPage(driver())
                 .open()
                 .loginExpectingFailure(resolveUsername(usernameRef), resolvePassword(passwordRef));
@@ -130,12 +132,30 @@ public class LoginTest extends BaseTest {
         return TestDataLoader.readCsv("testdata/login-negative.csv");
     }
 
+    /**
+     * Resolves a username cell from the data file.
+     *
+     * <p>Known references map to configuration values and lower-case tokens are treated as literal
+     * user names. Any other reference-shaped token is rejected: sending a misspelled reference as a
+     * user name produces a misleading "no match" failure instead of naming the typo.</p>
+     *
+     * @param reference value from the data file
+     * @return the user name to type, possibly empty
+     * @throws IllegalArgumentException if the token looks like a reference but is not a known one
+     */
     private String resolveUsername(String reference) {
         return switch (reference) {
             case USER_REFERENCE_STANDARD -> config().standardUser();
             case USER_REFERENCE_LOCKED -> config().lockedOutUser();
             case USER_REFERENCE_EMPTY -> "";
-            default -> reference;
+            default -> {
+                if (REFERENCE_PATTERN.matcher(reference).matches()) {
+                    throw new IllegalArgumentException("Unknown username reference '" + reference
+                            + "'. Known references: " + USER_REFERENCE_STANDARD + ", " + USER_REFERENCE_LOCKED
+                            + ", " + USER_REFERENCE_EMPTY + ". Use lower case for a literal user name.");
+                }
+                yield reference;
+            }
         };
     }
 

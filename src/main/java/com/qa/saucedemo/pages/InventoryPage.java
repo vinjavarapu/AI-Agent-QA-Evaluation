@@ -49,10 +49,13 @@ public class InventoryPage extends BasePage {
     /**
      * Returns the number of products rendered on the inventory page.
      *
+     * <p>Waits for the grid to render first: reading the collection directly can observe an empty
+     * DOM while the page is still painting, which makes the count intermittently zero.</p>
+     *
      * @return product count
      */
     public int getProductCount() {
-        return driver.findElements(INVENTORY_ITEMS).size();
+        return wait.allPresent(INVENTORY_ITEMS).size();
     }
 
     /**

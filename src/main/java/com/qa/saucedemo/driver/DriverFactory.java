@@ -46,7 +46,18 @@ public final class DriverFactory {
             case EDGE -> new EdgeDriver(edgeOptions(headless));
         };
 
-        applyTimeouts(driver, config);
+        try {
+            applyTimeouts(driver, config);
+        } catch (RuntimeException e) {
+            // The browser is already running at this point. Without quitting it here, an
+            // invalid timeout leaves an orphaned browser process behind for the rest of the run.
+            try {
+                driver.quit();
+            } catch (RuntimeException quitFailure) {
+                e.addSuppressed(quitFailure);
+            }
+            throw e;
+        }
         return driver;
     }
 
@@ -57,7 +68,7 @@ public final class DriverFactory {
             options.addArguments("--headless");
             options.addArguments("--window-size=1920,1080");
         }
-        if (config.getBoolean("browser.no.sandbox", true)) {
+        if (sandboxDisabled()) {
             options.addArguments("--no-sandbox");
         }
         options.addArguments("--disable-dev-shm-usage");
@@ -93,7 +104,7 @@ public final class DriverFactory {
             options.addArguments("--headless");
             options.addArguments("--window-size=1920,1080");
         }
-        if (config.getBoolean("browser.no.sandbox", true)) {
+        if (sandboxDisabled()) {
             options.addArguments("--no-sandbox");
         }
         options.addArguments("--disable-dev-shm-usage");
@@ -108,6 +119,27 @@ public final class DriverFactory {
     private static String[] extraArguments() {
         String raw = ConfigManager.getInstance().get("browser.arguments", "");
         return raw.isBlank() ? new String[0] : raw.split("\\s*,\\s*");
+    }
+
+    /**
+     * Decides whether the Chromium sandbox must be disabled.
+     *
+     * <p>The sandbox stays enabled unless configuration opts out. Running as root forces it off,
+     * because Chrome refuses to start as root otherwise; that case is logged so the weakened
+     * setting is never silent.</p>
+     *
+     * @return {@code true} when {@code --no-sandbox} must be added
+     */
+    private static boolean sandboxDisabled() {
+        if (ConfigManager.getInstance().getBoolean("browser.no.sandbox", false)) {
+            return true;
+        }
+        if ("root".equals(System.getProperty("user.name"))) {
+            LOG.warn("Running as root: adding --no-sandbox, because Chrome will not start as root without it. "
+                    + "Run as a non-root user to keep the browser sandbox enabled.");
+            return true;
+        }
+        return false;
     }
 
     private static void applyTimeouts(WebDriver driver, ConfigManager config) {

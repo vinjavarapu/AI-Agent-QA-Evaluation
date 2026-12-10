@@ -27,9 +27,15 @@ public final class TestDataLoader {
     /**
      * Reads a CSV resource, skipping the header row and blank or comment lines.
      *
+     * <p>Every data row must have the same number of columns as the header. Without that check a
+     * missing separator produces a short row, which surfaces later as an opaque data-provider
+     * arity error instead of a pointed message.</p>
+     *
      * @param resourcePath classpath location, for example {@code testdata/login-negative.csv}
      * @return one array per data row, in file order
-     * @throws UncheckedIOException if the resource cannot be read
+     * @throws IllegalStateException if the resource is missing, has no header, has no data rows,
+     *                               or contains a row whose column count differs from the header
+     * @throws UncheckedIOException  if the resource cannot be read
      */
     public static Object[][] readCsv(String resourcePath) {
         List<String[]> rows = new ArrayList<>();
@@ -38,22 +44,36 @@ public final class TestDataLoader {
                 throw new IllegalStateException("Test data resource not found on the classpath: " + resourcePath);
             }
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String[] header = null;
                 String line;
-                boolean headerSkipped = false;
+                int lineNumber = 0;
                 while ((line = reader.readLine()) != null) {
+                    lineNumber++;
                     String trimmed = line.trim();
                     if (trimmed.isEmpty() || trimmed.startsWith("#")) {
                         continue;
                     }
-                    if (!headerSkipped) {
-                        headerSkipped = true;
+                    if (header == null) {
+                        header = trimmed.split(",", -1);
                         continue;
                     }
-                    rows.add(trimmed.split(",", -1));
+                    String[] fields = trimmed.split(",", -1);
+                    if (fields.length != header.length) {
+                        throw new IllegalStateException("Malformed row at " + resourcePath + ":" + lineNumber
+                                + ": expected " + header.length + " columns (" + String.join(",", header)
+                                + ") but found " + fields.length + " in '" + trimmed + "'.");
+                    }
+                    rows.add(fields);
+                }
+                if (header == null) {
+                    throw new IllegalStateException("Test data resource has no header row: " + resourcePath);
                 }
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Unable to read test data resource: " + resourcePath, e);
+        }
+        if (rows.isEmpty()) {
+            throw new IllegalStateException("Test data resource has no data rows: " + resourcePath);
         }
         return rows.toArray(new Object[0][]);
     }

@@ -239,8 +239,8 @@ Every key can be supplied as a system property (`-Dkey=value`) or as an environm
 | `page.load.timeout.seconds` | `PAGE_LOAD_TIMEOUT_SECONDS` | `45` | Page load timeout |
 | `user.standard` | `USER_STANDARD` | `standard_user` | Valid demo account |
 | `user.locked.out` | `USER_LOCKED_OUT` | `locked_out_user` | Locked demo account |
-| `test.password` | `TEST_PASSWORD` | *(empty)* | Password, supplied at runtime only |
-| `browser.no.sandbox` | `BROWSER_NO_SANDBOX` | `true` | Adds `--no-sandbox`; required when Chrome runs as root in a container |
+| `test.password` | `TEST_PASSWORD` | `secret_sauce` | Demo password published by SauceDemo; override for other environments |
+| `browser.no.sandbox` | `BROWSER_NO_SANDBOX` | `false` | Adds `--no-sandbox`; applied automatically when running as root |
 | `browser.arguments` | `BROWSER_ARGUMENTS` | *(empty)* | Extra comma-separated browser switches |
 | `browser.chrome.binary` | `BROWSER_CHROME_BINARY` | *(empty)* | Explicit Chrome/Chromium binary |
 | `browser.firefox.binary` | `BROWSER_FIREFOX_BINARY` | *(empty)* | Explicit Firefox binary |
@@ -435,20 +435,24 @@ Allure rejects is still written to disk as an orphan.
    to the demo application can cause transient failures; there is no local stub.
 3. **Headed mode is not exercised in the verification environment.** The container has no display
    server. The code path (`-Dheadless=false`) exists and is a one-flag change on a workstation.
-4. **Linux-only verification.** Chrome, Firefox and Edge were verified on Linux. Windows and macOS
-   driver resolution is handled by Selenium Manager but was not executed here.
+4. **Cross-platform verification is partial.** Chrome was verified on Linux (container and GitHub
+   Actions) and on Windows 11. Firefox and Edge were exercised on Linux only; Selenium Manager
+   resolves drivers for the other platforms but that path was not executed.
 5. **Locators depend on SauceDemo's `data-test` attributes.** If the application changes its markup,
    the page objects must be updated; there is no self-healing locator strategy.
-6. **CSV parsing is intentionally simple** — no quoting, so fields must not contain commas.
+6. **CSV parsing is intentionally simple** — no quoting, so fields must not contain commas. Column
+   counts are validated against the header, so a malformed row fails with its file and line number.
 7. **No retry mechanism**, by design. A flaky test is a defect to fix, not to mask.
 8. **Allure CLI is pinned to 2.35.1** because the 2.35.6 command-line distribution is not published
    on Maven Central, even though the 2.35.6 TestNG adapter is.
+9. **Chrome's sandbox needs a kernel that supports it.** Containers without user namespaces cannot
+   run a sandboxed browser; set `browser.no.sandbox=true` there. The sandbox is enabled by default
+   and is only disabled automatically when the JVM runs as root.
 
 **Outstanding / next steps**
 
-1. Add a CI workflow (GitHub Actions) that runs the Chrome suite on pull requests and publishes the
-   Allure report as a build artefact.
-2. Add a browser matrix job (Chrome, Firefox, Edge) on a nightly schedule.
+1. Add a browser matrix job (Chrome, Firefox, Edge) on a nightly schedule.
+2. Add failure notifications (a Datadog monitor or a Slack webhook step) on top of the CI workflow.
 3. Extend coverage to registration, password reset and session timeout once those flows are in
    scope.
 4. Consider an API-based fixture for account setup if the suite grows beyond authentication.

@@ -3,6 +3,7 @@ package com.qa.saucedemo.config;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.util.Locale;
 import java.util.Properties;
 
@@ -94,16 +95,40 @@ public final class ConfigManager {
      */
     public boolean getBoolean(String key, boolean defaultValue) {
         String value = resolve(key);
-        return (value == null || value.isBlank()) ? defaultValue : Boolean.parseBoolean(value.trim());
+        if (value == null || value.isBlank()) {
+            return defaultValue;
+        }
+        return switch (value.trim().toLowerCase(Locale.ROOT)) {
+            case "true", "yes", "on", "1" -> true;
+            case "false", "no", "off", "0" -> false;
+            default -> throw new IllegalStateException("Configuration value '" + key
+                    + "' must be a boolean (true/false) but was '" + value + "'.");
+        };
     }
 
     /**
      * Returns the application under test base URL.
      *
      * @return the base URL without a trailing slash
+     * @throws IllegalStateException if the value is not an absolute http(s) URL
      */
     public String baseUrl() {
-        return stripTrailingSlashes(get("base.url"));
+        String value = stripTrailingSlashes(get("base.url"));
+        URI uri;
+        try {
+            uri = URI.create(value);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("Configuration value 'base.url' must be an absolute http(s) URL but was '"
+                    + value + "'.", e);
+        }
+        String scheme = uri.getScheme();
+        boolean supportedScheme = scheme != null
+                && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
+        if (!supportedScheme || uri.getHost() == null) {
+            throw new IllegalStateException("Configuration value 'base.url' must be an absolute http(s) URL but was '"
+                    + value + "'.");
+        }
+        return value;
     }
 
     /**
@@ -138,19 +163,30 @@ public final class ConfigManager {
     /**
      * Returns the explicit wait timeout.
      *
-     * @return timeout in seconds
+     * @return timeout in seconds, always greater than zero
+     * @throws IllegalStateException if the value is missing, not an integer, or not positive
      */
     public int explicitWaitTimeoutSeconds() {
-        return getInt("explicit.wait.timeout.seconds");
+        return positiveInt("explicit.wait.timeout.seconds");
     }
 
     /**
      * Returns the page load timeout.
      *
-     * @return timeout in seconds
+     * @return timeout in seconds, always greater than zero
+     * @throws IllegalStateException if the value is missing, not an integer, or not positive
      */
     public int pageLoadTimeoutSeconds() {
-        return getInt("page.load.timeout.seconds");
+        return positiveInt("page.load.timeout.seconds");
+    }
+
+    private int positiveInt(String key) {
+        int value = getInt(key);
+        if (value <= 0) {
+            throw new IllegalStateException("Configuration value '" + key
+                    + "' must be greater than zero but was " + value + ".");
+        }
+        return value;
     }
 
     /**
@@ -174,8 +210,9 @@ public final class ConfigManager {
     /**
      * Returns the password shared by all SauceDemo demo accounts.
      *
-     * <p>Deliberately not stored in the repository. Supply it through the {@code TEST_PASSWORD}
-     * environment variable (recommended) or {@code -Dtest.password=...}.</p>
+     * <p>{@code config.properties} carries the demo password SauceDemo publishes on its own login
+     * page, so a clean clone runs without setup. Override it with {@code -Dtest.password=...} or
+     * the {@code TEST_PASSWORD} environment variable for any other environment.</p>
      *
      * @return the configured test password
      * @throws IllegalStateException if no password is configured

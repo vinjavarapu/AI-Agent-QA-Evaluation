@@ -2,10 +2,12 @@ package com.qa.saucedemo.utils;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 import org.openqa.selenium.By;
 import org.openqa.selenium.NoSuchElementException;
+import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -109,6 +111,31 @@ public final class WaitUtils {
         return until(d -> {
             WebElement element = findOnce(d, locator);
             return element != null && expected.equals(element.getAttribute(attribute));
+        });
+    }
+
+    /**
+     * Waits until an element is visible and has stopped moving.
+     *
+     * <p>A sidebar that slides in reports {@link WebElement#isDisplayed()} while it is still
+     * travelling, so a click dispatched at that moment can land beside the element and be lost
+     * without any error. This condition returns the element only once its bounding box is identical
+     * on two consecutive polls, which is what makes the following click reliable.</p>
+     *
+     * @param locator element locator
+     * @return the element, settled at its final position
+     * @throws org.openqa.selenium.TimeoutException if the element never settles
+     */
+    public WebElement stable(By locator) {
+        AtomicReference<Rectangle> previous = new AtomicReference<>();
+        return until(d -> {
+            WebElement element = findOnce(d, locator);
+            if (element == null || !element.isDisplayed()) {
+                previous.set(null);
+                return null;
+            }
+            Rectangle current = element.getRect();
+            return current.equals(previous.getAndSet(current)) ? element : null;
         });
     }
 

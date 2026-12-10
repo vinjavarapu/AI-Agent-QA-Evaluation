@@ -37,14 +37,15 @@ public class MenuComponent {
     }
 
     /**
-     * Opens the navigation menu and waits for its links to become interactive.
+     * Opens the navigation menu and waits until the sidebar has finished sliding, so the links are
+     * at their final position and a click cannot miss them.
      *
      * @return this component
      */
     @Step("Open the navigation menu")
     public MenuComponent open() {
         actions.click(MENU_BUTTON);
-        wait.visible(LOGOUT_LINK);
+        wait.stable(LOGOUT_LINK);
         return this;
     }
 
